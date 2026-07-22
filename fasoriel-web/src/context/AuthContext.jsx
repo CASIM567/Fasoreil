@@ -41,6 +41,21 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const loginWithGoogle = async (idToken, accessToken) => {
+    try {
+      setError('');
+      const res = await authAPI.googleLogin(idToken, accessToken);
+      const { token, user } = res.data;
+      localStorage.setItem('fasoriel_token', token);
+      localStorage.setItem('fasoriel_user', JSON.stringify(user));
+      setCurrentUser(user);
+      return true;
+    } catch (err) {
+      setError(err.response?.data?.message || 'Échec de la connexion avec Google');
+      return false;
+    }
+  };
+
   const register = async (data) => {
     try {
       setError('');
@@ -63,7 +78,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ currentUser, login, register, logout, error, loading }}>
+    <AuthContext.Provider value={{ currentUser, login, loginWithGoogle, register, logout, error, loading }}>
       {children}
     </AuthContext.Provider>
   );

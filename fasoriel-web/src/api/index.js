@@ -16,7 +16,8 @@ api.interceptors.request.use((config) => {
   if (token) config.headers.Authorization = `Bearer ${token}`;
   
   // Si c'est une requête GET, on vérifie le cache
-  if (config.method === 'get') {
+  const method = config.method ? config.method.toLowerCase() : '';
+  if (method === 'get') {
     const cached = cache.get(config.url + JSON.stringify(config.params || {}));
     if (cached && (Date.now() - cached.timestamp < CACHE_DURATION)) {
       config.adapter = () => Promise.resolve({
@@ -34,15 +35,16 @@ api.interceptors.request.use((config) => {
 
 api.interceptors.response.use(
   (response) => {
+    const method = response.config.method ? response.config.method.toLowerCase() : '';
     // On met en cache les réponses GET réussies
-    if (response.config.method === 'get') {
+    if (method === 'get') {
       cache.set(response.config.url + JSON.stringify(response.config.params || {}), {
         data: response.data,
         timestamp: Date.now()
       });
     }
     // On vide le cache lors des modifications (POST, PUT, DELETE) pour éviter les données périmées
-    if (['post', 'put', 'delete'].includes(response.config.method)) {
+    if (['post', 'put', 'delete'].includes(method)) {
       cache.clear();
     }
     return response;
@@ -63,6 +65,8 @@ export const authAPI = {
     api.post('/auth/login', { email, password }),
   register: (data) =>
     api.post('/auth/register', data),
+  googleLogin: (idToken, accessToken) =>
+    api.post('/auth/google', { idToken, accessToken }),
   me: () =>
     api.get('/auth/me'),
   updateProfile: (data) =>

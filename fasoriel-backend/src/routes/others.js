@@ -203,7 +203,44 @@ routerServices.get('/', async (req, res) => {
   }
 });
 
+/**
+ * POST /api/services/upload-image
+ * Reçoit l'image en corps brut (application/octet-stream) et l'upload vers Supabase Storage.
+ * Retourne l'URL publique de l'image.
+ */
+routerServices.post(
+  '/upload-image',
+  authMiddleware,
+  roleMiddleware('admin'),
+  express.raw({ type: 'application/octet-stream', limit: '10mb' }),
+  async (req, res) => {
+    try {
+      const ext = (req.query.ext || 'jpg').toString().replace(/[^a-z0-9]/gi, '').toLowerCase();
+      const filename = `services/${Date.now()}_${Math.random().toString(36).slice(2)}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('services-images')
+        .upload(filename, req.body, {
+          contentType: `image/${ext === 'jpg' ? 'jpeg' : ext}`,
+          upsert: false,
+        });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from('services-images')
+        .getPublicUrl(filename);
+
+      res.json({ success: true, url: urlData.publicUrl });
+    } catch (err) {
+      console.error('Upload image error:', err);
+      res.status(500).json({ success: false, message: "Erreur d'upload", error: err.message });
+    }
+  }
+);
+
 routerServices.post('/', authMiddleware, roleMiddleware('admin'), async (req, res) => {
+
   try {
     const { nom, description, image_url, details } = req.body;
     const { data, error } = await supabase
@@ -281,12 +318,14 @@ routerDevis.post('/', roleMiddleware('admin'), async (req, res) => {
       .select().single();
     if (error) throw error;
 
-    await supabase.from('interventions').update({ statut: 'devis_envoye' }).eq('id', intervention_id);
-
     const { data: intervention } = await supabase
-      .from('interventions').select('client_id, titre').eq('id', intervention_id).single();
+      .from('interventions').select('client_id, titre, statut').eq('id', intervention_id).single();
 
     if (intervention) {
+      if (intervention.statut === 'nouvelle') {
+        await supabase.from('interventions').update({ statut: 'devis_envoye' }).eq('id', intervention_id);
+      }
+      
       await supabase.from('notifications').insert([{
         user_id: intervention.client_id,
         titre: 'Devis reçu',

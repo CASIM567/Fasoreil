@@ -167,6 +167,9 @@ router.post('/webhook', async (req, res) => {
  * Permet de déclencher le webhook manuellement pour valider un paiement en local
  */
 router.post('/simulate-webhook', async (req, res) => {
+  if (process.env.NODE_ENV !== 'development') {
+    return res.status(403).json({ success: false, message: 'Cette route est uniquement disponible en mode développement.' });
+  }
   try {
     const { devis_id, montant } = req.body;
     

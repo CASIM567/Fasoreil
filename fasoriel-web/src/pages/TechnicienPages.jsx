@@ -268,14 +268,29 @@ export function HistoriqueMissions() {
   const { currentUser } = useAuth();
   const [missions, setMissions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [viewMission, setViewMission] = useState(null);
 
-  useEffect(() => {
+  const loadData = () => {
     interventionsAPI.getAll().then(res => {
       setMissions(res.data.interventions.filter(i => 
         i.technicien_id === currentUser.id && i.statut === 'terminee'
       ));
       setLoading(false);
     });
+  };
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    const channel = supabase
+      .channel('tech-history')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'interventions' }, () => {
+        loadData();
+      })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
   if (loading) return (
@@ -309,7 +324,10 @@ export function HistoriqueMissions() {
                    {m.rapport_technicien}
                 </div>
              </div>
-             <button className="px-6 py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shrink-0">
+             <button 
+               onClick={() => setViewMission(m)}
+               className="px-6 py-4 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded-2xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-900 hover:text-white transition-all shrink-0"
+             >
                 Consulter Détails
              </button>
           </div>
@@ -324,6 +342,67 @@ export function HistoriqueMissions() {
            </div>
         )}
       </div>
+
+      {/* Modal Détails Archive */}
+      {viewMission && (
+         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 sm:p-6 bg-slate-900/80 backdrop-blur-sm animate-in fade-in duration-300">
+            <div className="bg-white dark:bg-slate-900 w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-[32px] shadow-2xl p-8 sm:p-10 relative scrollbar-hide">
+               <button onClick={() => setViewMission(null)} className="absolute top-6 right-6 p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 rounded-full text-slate-500 transition-colors"><X className="w-5 h-5" /></button>
+               
+               <div className="mb-8">
+                  <div className="flex items-center gap-3 mb-4">
+                    <span className="px-3 py-1 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 rounded-lg text-[10px] font-black uppercase tracking-widest">
+                       Mission Archivée & Terminée
+                    </span>
+                  </div>
+                  <h3 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-6 leading-tight">{viewMission.titre}</h3>
+                  
+                  <div className="space-y-6">
+                    <div>
+                      <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Description du besoin client</h4>
+                      <div className="p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl border border-slate-100 dark:border-slate-800 text-slate-600 dark:text-slate-300 font-medium leading-relaxed">
+                         {viewMission.description}
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="text-[10px] font-black text-green-600 dark:text-green-400 uppercase tracking-widest mb-2">Votre rapport technique</h4>
+                      <div className="p-5 bg-green-50/30 dark:bg-green-950/20 rounded-2xl border border-green-100/50 dark:border-green-900/30 text-green-800 dark:text-green-300 font-bold leading-relaxed">
+                         {viewMission.rapport_technicien}
+                      </div>
+                    </div>
+                  </div>
+               </div>
+               
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-8">
+                  <div>
+                     <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Informations Client</h4>
+                     <div className="bg-slate-50 dark:bg-slate-800/50 rounded-2xl p-5 space-y-3">
+                        <div className="font-bold text-slate-900 dark:text-white">{viewMission.client?.nom} {viewMission.client?.prenom}</div>
+                        <div className="text-sm text-slate-500">{viewMission.client?.telephone}</div>
+                        <div className="text-sm text-slate-500">{viewMission.client?.email}</div>
+                     </div>
+                  </div>
+                  <div>
+                     <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Lieu de l'intervention</h4>
+                     <div className="flex items-start gap-3 p-5 bg-slate-50 dark:bg-slate-800/50 rounded-2xl">
+                        <MapPin className="w-5 h-5 shrink-0 text-primary-500 mt-0.5" />
+                        <span className="text-sm font-medium leading-relaxed">{viewMission.adresse}</span>
+                     </div>
+                  </div>
+               </div>
+
+               <div className="flex gap-4 pt-6 border-t border-slate-100 dark:border-slate-800">
+                  <button 
+                    onClick={() => setViewMission(null)}
+                    className="w-full py-4 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-xl font-bold hover:scale-[1.02] transition-transform text-xs uppercase tracking-widest"
+                  >
+                     Fermer les détails
+                  </button>
+               </div>
+            </div>
+         </div>
+      )}
     </div>
   );
 }

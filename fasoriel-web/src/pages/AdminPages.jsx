@@ -1150,7 +1150,7 @@ export function DevisAdmin() {
       const [devRes, intRes] = await Promise.all([devisAPI.getAll(), interventionsAPI.getAll()]);
       setDevisList(devRes.data.devis || []);
       setInts(intRes.data.interventions.filter(i => 
-        i.statut === 'nouvelle' && (!i.devis || i.devis.length === 0)
+        !i.devis || i.devis.length === 0
       ));
     } catch (err) {
       console.error(err);
@@ -1271,7 +1271,6 @@ export function DevisAdmin() {
                      <th className="px-8 py-6">Montant Total</th>
                      <th className="px-8 py-6">Déjà Payé</th>
                      <th className="px-8 py-6">Statut</th>
-                     <th className="px-8 py-6 text-right">Actions</th>
                   </tr>
                </thead>
                <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
@@ -1296,16 +1295,6 @@ export function DevisAdmin() {
                           }`}>
                             {d.statut_paiement === 'paye' ? 'Réglé' : d.statut_paiement === 'partiel' ? 'Acompte' : 'À régler'}
                           </span>
-                       </td>
-                       <td className="px-8 py-6 text-right">
-                          {d.statut_paiement !== 'paye' && (
-                            <button 
-                              onClick={() => setPayingId(d.id)}
-                              className="px-4 py-2 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-xl text-xs font-black uppercase tracking-widest hover:scale-105 transition-all"
-                            >
-                              + Encaisser
-                            </button>
-                          )}
                        </td>
                     </tr>
                   ))}
@@ -1343,23 +1332,6 @@ export function DevisAdmin() {
                     <textarea rows={3} placeholder="Détails du travail à effectuer..." value={genForm.desc} onChange={e => setGenForm({ ...genForm, desc: e.target.value })} className="w-full px-5 py-4 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-2xl font-bold outline-none focus:ring-4 focus:ring-primary-500/10 resize-none" />
                  </div>
                  <button type="submit" className="w-full py-5 bg-primary-600 text-white rounded-[24px] font-black text-sm uppercase tracking-widest shadow-xl shadow-primary-200">Générer & Envoyer</button>
-              </form>
-           </div>
-        </div>
-      )}
-
-      {/* Modal Paiement */}
-      {payingId && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 bg-slate-900/60 backdrop-blur-sm animate-in fade-in duration-300">
-           <div className="bg-white dark:bg-slate-900 w-full max-w-md rounded-[40px] shadow-2xl p-10 animate-in zoom-in-95 duration-300 relative">
-              <button onClick={() => setPayingId(null)} className="absolute top-8 right-8 p-2 hover:bg-slate-100 rounded-full text-slate-400"><X className="w-6 h-6" /></button>
-              <h3 className="text-2xl font-black text-slate-900 dark:text-white mb-8 tracking-tight">Encaisser un paiement</h3>
-              <form onSubmit={handlePayment} className="space-y-6">
-                 <div className="space-y-2">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Montant du versement (FCFA)</label>
-                    <input required type="number" placeholder="Montant encaissé" value={paymentAmount} onChange={e => setPaymentAmount(e.target.value)} className="w-full px-6 py-5 bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-800 rounded-[24px] font-bold text-center text-2xl text-primary-600 outline-none focus:ring-4 focus:ring-primary-500/10" />
-                 </div>
-                 <button type="submit" className="w-full py-5 bg-slate-900 dark:bg-white text-white dark:text-slate-950 rounded-[24px] font-black text-sm uppercase tracking-widest shadow-xl">Valider l'encaissement</button>
               </form>
            </div>
         </div>

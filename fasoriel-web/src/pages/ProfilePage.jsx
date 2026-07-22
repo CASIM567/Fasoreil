@@ -86,25 +86,55 @@ export default function ProfilePage({ navigationStack, navigateTo, goBack }) {
 
     try {
       setUploading(true);
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${currentUser.id}-${Date.now()}.${fileExt}`;
-      const filePath = `avatars/${fileName}`;
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = (event) => {
+        const img = new Image();
+        img.src = event.target.result;
+        img.onload = async () => {
+          const canvas = document.createElement("canvas");
+          const MAX_WIDTH = 256;
+          const MAX_HEIGHT = 256;
+          let width = img.width;
+          let height = img.height;
 
-      const { error: uploadError } = await supabase.storage
-        .from('service-images')
-        .upload(filePath, file);
+          if (width > height) {
+            if (width > MAX_WIDTH) {
+              height *= MAX_WIDTH / width;
+              width = MAX_WIDTH;
+            }
+          } else {
+            if (height > MAX_HEIGHT) {
+              width *= MAX_HEIGHT / height;
+              height = MAX_HEIGHT;
+            }
+          }
 
-      if (uploadError) throw uploadError;
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
 
-      const { data: { publicUrl } } = supabase.storage
-        .from('service-images')
-        .getPublicUrl(filePath);
+          // Compresser à 70% pour un fichier d'environ 15 KB
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
 
-      const res = await authAPI.updateProfile({ avatar_url: publicUrl });
-      window.showToast("Photo de profil mise à jour !");
+          try {
+            const res = await authAPI.updateProfile({ avatar_url: dataUrl });
+            if (res.data.success) {
+              const updatedUser = { ...currentUser, avatar_url: dataUrl };
+              localStorage.setItem('fasoriel_user', JSON.stringify(updatedUser));
+              window.showToast("Photo de profil mise à jour !");
+              window.location.reload();
+            }
+          } catch (apiErr) {
+            console.error(apiErr);
+            window.showToast("Erreur lors de la sauvegarde du profil", "error");
+          }
+        };
+      };
     } catch (err) {
       console.error(err);
-      window.showToast("Erreur lors de l'envoi de l'image", "error");
+      window.showToast("Erreur lors du traitement de la photo de profil", "error");
     } finally {
       setUploading(false);
     }
@@ -148,8 +178,8 @@ export default function ProfilePage({ navigationStack, navigateTo, goBack }) {
   useEffect(() => {
     if (subId === 'Notifications') {
       loadNotifications();
-      // On marque tout comme lu dès que l'utilisateur ouvre l'onglet
-      markAllAsRead();
+      // Supprimé : Le marquage automatique comme lu a été retiré pour permettre 
+      // de voir clairement les notifications récentes non lues dans l'historique.
     }
   }, [subId]);
 
@@ -551,7 +581,7 @@ export default function ProfilePage({ navigationStack, navigateTo, goBack }) {
               <div 
                 key={n.id} 
                 onClick={() => !n.lu && markAsRead(n.id)}
-                className={`premium-card p-6 flex items-start gap-5 transition-all cursor-pointer border-l-4 ${n.lu ? 'border-transparent opacity-70' : 'border-primary-500 bg-primary-50/10 dark:bg-primary-900/5 ring-1 ring-primary-100 dark:ring-primary-800'}`}
+                className={`premium-card p-6 flex items-start gap-5 transition-all cursor-pointer border-l-4 ${n.lu ? ((new Date() - new Date(n.created_at)) < 24 * 60 * 60 * 1000 ? 'border-l-slate-200 dark:border-l-slate-700 opacity-95 bg-slate-50/30 dark:bg-slate-800/10' : 'border-transparent opacity-60') : 'border-primary-500 bg-primary-50/10 dark:bg-primary-900/5 ring-1 ring-primary-100 dark:ring-primary-800'}`}
               >
                 <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${n.lu ? 'bg-slate-100 dark:bg-slate-800 text-slate-400' : 'bg-primary-100 dark:bg-primary-900 text-primary-600'}`}>
                   {n.lu ? <Bell className="w-5 h-5" /> : <BellRing className="w-5 h-5 animate-pulse" />}
